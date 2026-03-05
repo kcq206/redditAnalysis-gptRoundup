@@ -2,6 +2,8 @@
 
 A real-time NLP pipeline that scrapes r/WallStreetBets, scores post sentiment using VADER, and delivers a live analyst digest powered by GPT-4o-mini.
 
+<img width="1906" height="891" alt="image" src="https://github.com/user-attachments/assets/89273295-0114-4bda-b2f8-841aa9c28acc" />
+
 ## Overview
 
 This project monitors retail investor sentiment on r/WallStreetBets in near real-time. Every 15 minutes it scrapes the newest posts, scores each title using VADER sentiment analysis, flags high-signal DD (Due Diligence) posts, and generates a concise market digest via GPT-4o-mini. Results are served through a Flask API and rendered in a live dashboard.
