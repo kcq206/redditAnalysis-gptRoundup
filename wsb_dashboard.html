@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WSB Sentiment — Market Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=IBM+Plex+Sans:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:         #0f1520;
+    --panel:      #141c2e;
+    --panel-alt:  #111827;
+    --border:     #1e2d45;
+    --border-lt:  #243552;
+    --gold:       #c9a84c;
+    --gold-dim:   #7a6030;
+    --gold-glow:  rgba(201,168,76,0.12);
+    --green:      #2ecc71;
+    --green-dim:  #1a7a44;
+    --red:        #e74c3c;
+    --red-dim:    #7a2a22;
+    --blue:       #3b82f6;
+    --text:       #d1dae8;
+    --text-mid:   #8899b4;
+    --text-dim:   #4a5e7a;
+    --white:      #f0f4fa;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* subtle top-edge gold line */
+  body::before {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    z-index: 1000;
+    pointer-events: none;
+  }
+
+  /* HEADER */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    background: var(--panel);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 1px 12px rgba(0,0,0,0.4);
+  }
+
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--white);
+    letter-spacing: 0.5px;
+  }
+
+  .logo span {
+    color: var(--gold);
+  }
+
+  .header-right {
+    display: flex;
+    gap: 28px;
+    align-items: center;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--text-mid);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(46,204,113,0.4); }
+    50%      { opacity: 0.8; transform: scale(1.1); box-shadow: 0 0 0 4px rgba(46,204,113,0); }
+  }
+
+  .clock {
+    color: var(--text-dim);
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+
+  /* MAIN GRID */
+  .grid {
+    display: grid;
+    grid-template-columns: 260px 1fr 280px;
+    grid-template-rows: auto 1fr;
+    gap: 1px;
+    background: var(--border);
+    min-height: calc(100vh - 56px);
+  }
+
+  .panel {
+    background: var(--panel);
+    padding: 18px 20px;
+    animation: fadeIn 0.5s ease both;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .panel-title {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    color: var(--gold);
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 9px;
+    text-transform: uppercase;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* KPI STRIP */
+  .kpi-strip {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1px;
+    background: var(--border);
+  }
+
+  .kpi {
+    background: var(--panel-alt);
+    padding: 16px 22px;
+    border-top: 2px solid transparent;
+    transition: border-color 0.25s, background 0.25s;
+  }
+
+  .kpi:hover { border-top-color: var(--gold); background: var(--panel); }
+
+  .kpi-label {
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .kpi-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1;
+  }
+
+  .kpi-sub { font-size: 10px; color: var(--text-dim); margin-top: 5px; }
+
+  .bull  { color: var(--green); }
+  .bear  { color: var(--red); }
+  .neut  { color: var(--gold); }
+  .white { color: var(--white); }
+
+  /* SENTIMENT GAUGE */
+  .gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 6px 0;
+  }
+
+  .gauge-bar-outer {
+    width: 100%;
+    height: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .gauge-bull, .gauge-neut, .gauge-bear {
+    height: 100%;
+    transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .gauge-bull { background: var(--green); }
+  .gauge-neut { background: var(--gold-dim); }
+  .gauge-bear { background: var(--red); }
+
+  .model-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+  }
+
+  .model-name {
+    color: var(--text-mid);
+    letter-spacing: 1px;
+    font-weight: 500;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+  }
+
+  .model-agree { display: flex; align-items: center; gap: 8px; }
+
+  .agree-bar {
+    width: 80px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .agree-fill {
+    height: 100%;
+    background: var(--gold);
+    transition: width 1s ease;
+  }
+
+  /* CHART */
+  .chart-area {
+    position: relative;
+    height: 180px;
+    margin-top: 8px;
+  }
+
+  canvas { width: 100% !important; }
+
+  /* POSTS TABLE */
+  .posts-panel { grid-column: 1 / 3; overflow: hidden; }
+
+  .post-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 70px 70px 88px;
+    gap: 8px;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+    transition: background 0.15s;
+    cursor: pointer;
+    animation: slideIn 0.3s ease both;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-4px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .post-row:hover { background: var(--gold-glow); }
+
+  .post-idx {
+    color: var(--text-dim);
+    font-size: 10px;
+    text-align: center;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .post-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  .post-score {
+    text-align: right;
+    color: var(--gold);
+    font-size: 11px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-weight: 500;
+  }
+
+  .post-flair {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    text-align: center;
+    border: 1px solid var(--border-lt);
+    padding: 2px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .post-flair.dd { border-color: var(--gold-dim); color: var(--gold); background: var(--gold-glow); }
+
+  .sent-tag {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-align: center;
+    padding: 3px 7px;
+    border-radius: 3px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .sent-tag.bull { background: rgba(46,204,113,0.1); color: var(--green); border: 1px solid var(--green-dim); }
+  .sent-tag.bear { background: rgba(231,76,60,0.1);  color: var(--red);   border: 1px solid var(--red-dim); }
+  .sent-tag.neut { background: rgba(201,168,76,0.1); color: var(--gold);  border: 1px solid var(--gold-dim); }
+
+  .table-header {
+    display: grid;
+    grid-template-columns: 32px 1fr 70px 70px 88px;
+    gap: 8px;
+    padding: 7px 8px 11px;
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--gold-dim);
+    text-transform: uppercase;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* ROUNDUP PANEL */
+  .roundup-panel { overflow-y: auto; }
+
+  .roundup-text {
+    font-size: 11.5px;
+    line-height: 1.9;
+    color: var(--text);
+    white-space: pre-wrap;
+    max-height: 420px;
+    overflow-y: auto;
+    padding-right: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .roundup-text::-webkit-scrollbar { width: 3px; }
+  .roundup-text::-webkit-scrollbar-track { background: transparent; }
+  .roundup-text::-webkit-scrollbar-thumb { background: var(--border-lt); border-radius: 2px; }
+
+  .typing::after {
+    content: '|';
+    animation: blink 1s infinite;
+    color: var(--gold);
+    font-weight: 300;
+  }
+
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0; } }
+
+  .dd-alert {
+    background: var(--gold-glow);
+    border: 1px solid var(--gold-dim);
+    border-left: 3px solid var(--gold);
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    color: var(--gold);
+    border-radius: 0 3px 3px 0;
+    animation: slideIn 0.3s ease both;
+  }
+
+  .dd-alert span { color: var(--text-dim); display: block; font-size: 10px; margin-top: 4px; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-lt); border-radius: 2px; }
+
+  .empty-state {
+    color: var(--text-dim);
+    font-size: 11px;
+    text-align: center;
+    padding: 40px 0;
+    letter-spacing: 1.5px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .btn {
+    background: var(--bg);
+    border: 1px solid var(--border-lt);
+    color: var(--text-mid);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    padding: 8px 12px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+    width: 100%;
+    text-align: left;
+    border-radius: 3px;
+    margin-bottom: 5px;
+  }
+
+  .btn:hover { border-color: var(--gold); color: var(--gold); }
+  .btn.active { border-color: var(--gold); color: var(--gold); background: var(--gold-glow); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">WSB <span>Sentiment</span> Intelligence</div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>Live Feed</div>
+    <div class="clock" id="clock">--:--:-- UTC</div>
+  </div>
+</header>
+
+<div class="kpi-strip" id="kpiStrip">
+  <div class="kpi"><div class="kpi-label">Total Posts</div><div class="kpi-value white" id="kpiTotal">--</div><div class="kpi-sub">last 15h</div></div>
+  <div class="kpi"><div class="kpi-label">Bullish</div><div class="kpi-value bull" id="kpiBull">--</div><div class="kpi-sub" id="kpiBullPct">--</div></div>
+  <div class="kpi"><div class="kpi-label">Bearish</div><div class="kpi-value bear" id="kpiBear">--</div><div class="kpi-sub" id="kpiBearPct">--</div></div>
+  <div class="kpi"><div class="kpi-label">Neutral</div><div class="kpi-value neut" id="kpiNeut">--</div><div class="kpi-sub" id="kpiNeutPct">--</div></div>
+  <div class="kpi"><div class="kpi-label">Avg Compound</div><div class="kpi-value white" id="kpiComp">--</div><div class="kpi-sub">VADER score</div></div>
+</div>
+
+<div class="grid">
+
+  <!-- LEFT: sentiment gauge + model agreement -->
+  <div class="panel" style="animation-delay:0.1s">
+    <div class="panel-title">Sentiment Gauge</div>
+    <div class="gauge-wrap">
+      <div class="gauge-bar-outer">
+        <div class="gauge-bull" id="gaugeBull" style="width:0%"></div>
+        <div class="gauge-neut" id="gaugeNeut" style="width:0%"></div>
+        <div class="gauge-bear" id="gaugeBear" style="width:0%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;width:100%;font-size:10px;font-family:'IBM Plex Mono',monospace;">
+        <span class="bull" id="gaugeBullLbl">Bull 0%</span>
+        <span class="neut" id="gaugeNeutLbl">Neut 0%</span>
+        <span class="bear" id="gaugeBearLbl">Bear 0%</span>
+      </div>
+    </div>
+
+    <div style="margin-top:20px">
+      <div class="panel-title">Model Scores</div>
+      <div class="model-row">
+        <span class="model-name">VADER</span>
+        <div class="model-agree">
+          <div class="agree-bar"><div class="agree-fill" id="vaderBar" style="width:0%"></div></div>
+          <span id="vaderPct" style="font-size:10px;font-family:'IBM Plex Mono',monospace;">--</span>
+        </div>
+      </div>
+      <div class="model-row">
+        <span class="model-name">FINBERT</span>
+        <div class="model-agree">
+          <div class="agree-bar"><div class="agree-fill" id="finbertBar" style="width:0%"></div></div>
+          <span id="finbertPct" style="font-size:10px;font-family:'IBM Plex Mono',monospace;">--</span>
+        </div>
+      </div>
+      <div class="model-row" style="border:none">
+        <span class="model-name">AGREEMENT</span>
+        <div class="model-agree">
+          <div class="agree-bar"><div class="agree-fill" id="agreeBar" style="width:0%"></div></div>
+          <span id="agreePct" style="font-size:10px;font-family:'IBM Plex Mono',monospace;">--</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:20px">
+      <div class="panel-title">Data Feed</div>
+      <div style="font-size:10px;color:var(--text-dim);margin-bottom:10px;font-family:'IBM Plex Mono',monospace;">
+        Refresh in <span id="refreshCountdown" style="color:var(--gold)">--</span>s
+        &nbsp;·&nbsp; Updated <span id="lastUpdate" style="color:var(--gold)">--</span>
+      </div>
+      <button class="btn active" id="autoBtn" onclick="toggleAuto()">⏸ Pause Auto-Refresh</button>
+      <button class="btn" onclick="fetchData()">↻ Fetch Now</button>
+      <button class="btn" onclick="loadDemo()">▶ Load Demo Data</button>
+      <div id="statusMsg" style="font-size:10px;color:var(--text-dim);margin-top:8px;min-height:16px;font-family:'IBM Plex Mono',monospace;"></div>
+    </div>
+
+    <!-- DD alerts -->
+    <div style="margin-top:20px">
+      <div class="panel-title">DD Alerts</div>
+      <div id="ddAlerts"><div class="empty-state">No alerts</div></div>
+    </div>
+  </div>
+
+  <!-- CENTRE: chart + posts table -->
+  <div style="display:flex;flex-direction:column;gap:1px;background:var(--border)">
+
+    <div class="panel" style="animation-delay:0.2s">
+      <div class="panel-title">Hourly Sentiment Distribution</div>
+      <div class="chart-area">
+        <canvas id="chartCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="panel posts-panel" style="animation-delay:0.25s">
+      <div class="panel-title">Post Feed</div>
+      <div class="table-header">
+        <span>#</span><span>Title</span><span style="text-align:right">Score</span><span style="text-align:center">Flair</span><span style="text-align:center">Sentiment</span>
+      </div>
+      <div id="postList"><div class="empty-state">Awaiting data...</div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: roundup -->
+  <div class="panel roundup-panel" style="animation-delay:0.3s">
+    <div class="panel-title">Positive Signal Digest</div>
+    <div class="roundup-text typing" id="roundupText">Awaiting positive signal feed...</div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ── Clock ─────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toUTCString().split(' ')[4] + ' UTC';
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Chart setup ───────────────────────────────────────────────────────────────
+const ctx = document.getElementById('chartCanvas').getContext('2d');
+let chart = new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: [],
+    datasets: [
+      { label: 'Bullish', data: [], backgroundColor: 'rgba(46,204,113,0.6)',  borderColor: '#2ecc71', borderWidth: 1 },
+      { label: 'Neutral', data: [], backgroundColor: 'rgba(201,168,76,0.35)', borderColor: '#c9a84c', borderWidth: 1 },
+      { label: 'Bearish', data: [], backgroundColor: 'rgba(231,76,60,0.55)',  borderColor: '#e74c3c', borderWidth: 1 },
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#8899b4', font: { family: 'IBM Plex Mono', size: 10 } } } },
+    scales: {
+      x: { stacked: true, ticks: { color: '#4a5e7a', font: { family: 'IBM Plex Mono', size: 9 } }, grid: { color: '#1e2d45' } },
+      y: { stacked: true, ticks: { color: '#4a5e7a', font: { family: 'IBM Plex Mono', size: 9 } }, grid: { color: '#1e2d45' } }
+    }
+  }
+});
+
+// ── Sentiment helper ──────────────────────────────────────────────────────────
+function getSentiment(compound) {
+  if (compound >= 0.05)  return 'bull';
+  if (compound <= -0.05) return 'bear';
+  return 'neut';
+}
+
+function sentLabel(s) {
+  return s === 'bull' ? 'BULLISH' : s === 'bear' ? 'BEARISH' : 'NEUTRAL';
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render(rows) {
+  // KPIs
+  const total = rows.length;
+  const bulls = rows.filter(r => getSentiment(+r.compound) === 'bull').length;
+  const bears = rows.filter(r => getSentiment(+r.compound) === 'bear').length;
+  const neuts = total - bulls - bears;
+  const avgComp = (rows.reduce((s,r) => s + (+r.compound||0), 0) / (total||1)).toFixed(3);
+
+  document.getElementById('kpiTotal').textContent = total;
+  document.getElementById('kpiBull').textContent  = bulls;
+  document.getElementById('kpiBear').textContent  = bears;
+  document.getElementById('kpiNeut').textContent  = neuts;
+  document.getElementById('kpiComp').textContent  = avgComp;
+  document.getElementById('kpiBullPct').textContent = total ? Math.round(bulls/total*100)+'%' : '--';
+  document.getElementById('kpiBearPct').textContent = total ? Math.round(bears/total*100)+'%' : '--';
+  document.getElementById('kpiNeutPct').textContent = total ? Math.round(neuts/total*100)+'%' : '--';
+
+  // Gauge
+  const bp = total ? Math.round(bulls/total*100) : 0;
+  const np = total ? Math.round(neuts/total*100) : 0;
+  const rp = 100 - bp - np;
+  document.getElementById('gaugeBull').style.width = bp+'%';
+  document.getElementById('gaugeNeut').style.width = np+'%';
+  document.getElementById('gaugeBear').style.width = rp+'%';
+  document.getElementById('gaugeBullLbl').textContent = `BULL ${bp}%`;
+  document.getElementById('gaugeNeutLbl').textContent = `NEUT ${np}%`;
+  document.getElementById('gaugeBearLbl').textContent = `BEAR ${rp}%`;
+
+  // Model agreement (use vader_pred / finbert_pred / ensemble_pred if available)
+  const hasVader   = rows.some(r => r.vader_pred);
+  const hasFinbert = rows.some(r => r.finbert_pred);
+  if (hasVader && hasFinbert) {
+    const agree = rows.filter(r => r.vader_pred === r.finbert_pred).length / total * 100;
+    const vBull = rows.filter(r => r.vader_pred === 'Bullish').length / total * 100;
+    const fBull = rows.filter(r => r.finbert_pred === 'Bullish').length / total * 100;
+    document.getElementById('vaderBar').style.width   = vBull+'%';
+    document.getElementById('finbertBar').style.width = fBull+'%';
+    document.getElementById('agreeBar').style.width   = agree+'%';
+    document.getElementById('vaderPct').textContent   = Math.round(vBull)+'% bull';
+    document.getElementById('finbertPct').textContent = Math.round(fBull)+'% bull';
+    document.getElementById('agreePct').textContent   = Math.round(agree)+'%';
+  } else {
+    ['vaderBar','finbertBar','agreeBar'].forEach(id => document.getElementById(id).style.width = bp+'%');
+    ['vaderPct','finbertPct','agreePct'].forEach(id => document.getElementById(id).textContent = bp+'% bull');
+  }
+
+  // Chart — bucket by hour
+  const hours = {};
+  rows.forEach(r => {
+    const d = new Date(r.Created_UTC || r.created_utc || Date.now());
+    const h = d.toISOString().slice(0,13)+'h';
+    if (!hours[h]) hours[h] = {bull:0,neut:0,bear:0};
+    const s = getSentiment(+r.compound);
+    hours[h][s]++;
+  });
+  const labels = Object.keys(hours).sort();
+  chart.data.labels = labels.map(l => l.slice(5,13));
+  chart.data.datasets[0].data = labels.map(l => hours[l].bull);
+  chart.data.datasets[1].data = labels.map(l => hours[l].neut);
+  chart.data.datasets[2].data = labels.map(l => hours[l].bear);
+  chart.update();
+
+  // Posts table
+  const list = document.getElementById('postList');
+  list.innerHTML = '';
+  rows.slice(0,40).forEach((r, i) => {
+    const s   = getSentiment(+r.compound);
+    const flair = (r.Flair || r.flair || '').toString().trim();
+    const isDD  = flair.toUpperCase() === 'DD';
+    const div = document.createElement('div');
+    div.className = 'post-row';
+    div.style.animationDelay = (i * 0.02)+'s';
+    div.innerHTML = `
+      <div class="post-idx">${i+1}</div>
+      <div class="post-title" title="${(r.Title||'').replace(/"/g,'&quot;')}">${r.Title||''}</div>
+      <div class="post-score">${r.Score||0}</div>
+      <div class="post-flair ${isDD?'dd':''}">${flair||'—'}</div>
+      <div class="sent-tag ${s}">${sentLabel(s)}</div>
+    `;
+    if (r.URL || r.url) div.onclick = () => window.open(r.URL||r.url, '_blank');
+    list.appendChild(div);
+  });
+
+  // DD alerts
+  const ddAlerts = document.getElementById('ddAlerts');
+  const ddRows = rows.filter(r => {
+    const f = (r.Flair||r.flair||'').toString().toUpperCase();
+    return f === 'DD' && (+r.Score||0) > 50;
+  });
+  if (ddRows.length === 0) {
+    ddAlerts.innerHTML = '<div class="empty-state">NO ALERTS</div>';
+  } else {
+    ddAlerts.innerHTML = ddRows.map(r => `
+      <div class="dd-alert">
+        ⚠ ${r.Title}
+        <span>Score: ${r.Score} · <a href="${r.URL||r.url||'#'}" target="_blank" style="color:#ffd700">${(r.URL||'').slice(0,30)}…</a></span>
+      </div>
+    `).join('');
+  }
+
+  // Roundup — send positive posts to GPT via backend
+  const posPosts = rows.filter(r => (+r.compound||0) >= 0.05);
+  if (posPosts.length === 0) {
+    document.getElementById('roundupText').textContent = 'No positive signals detected in current feed.';
+    document.getElementById('roundupText').classList.remove('typing');
+    return;
+  }
+  fetchRoundup(posPosts);
+}
+
+// ── GPT Roundup via backend ───────────────────────────────────────────────────
+async function fetchRoundup(posts) {
+  const el = document.getElementById('roundupText');
+  el.textContent = 'Generating digest via GPT-4o-mini...';
+  el.classList.add('typing');
+
+  const headlines = posts.slice(0, 10).map(r => ({
+    title: r.Title || '',
+    score: r.Score || 0,
+    url:   r.URL || r.url || '',
+  }));
+
+  try {
+    const res = await fetch('/api/roundup', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ headlines }),
+    });
+    const json = await res.json();
+    if (json.error) {
+      el.textContent = `GPT error: ${json.error}`;
+      el.classList.remove('typing');
+      return;
+    }
+    typeRoundup(json.roundup);
+  } catch(e) {
+    el.textContent = `Request failed: ${e.message}`;
+    el.classList.remove('typing');
+  }
+}
+
+function typeRoundup(text) {
+  const el = document.getElementById('roundupText');
+  el.textContent = '';
+  el.classList.add('typing');
+  let i = 0;
+  const interval = setInterval(() => {
+    el.textContent = text.slice(0, i);
+    i += 4;
+    if (i >= text.length) {
+      el.textContent = text;
+      el.classList.remove('typing');
+      clearInterval(interval);
+    }
+  }, 16);
+}
+
+// ── Auto-fetch from Flask API ─────────────────────────────────────────────────
+const REFRESH_INTERVAL = 15 * 60; // seconds — match server.py REFRESH_MINUTES
+let autoFetch   = true;
+let countdown   = REFRESH_INTERVAL;
+let countdownId = null;
+
+function setStatus(msg, color='var(--text-dim)') {
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.style.color = color;
+}
+
+async function fetchData() {
+  setStatus('FETCHING...', 'var(--green)');
+  try {
+    const res = await fetch('/api/data');
+    if (res.status === 202) { setStatus('SCRAPER INITIALISING...', 'var(--yellow)'); return; }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    if (json.error) { setStatus(json.error, 'var(--red)'); return; }
+    render(json.rows);
+    const t = new Date(json.last_updated * 1000);
+    document.getElementById('lastUpdate').textContent =
+      t.toUTCString().split(' ')[4];
+    setStatus(`${json.count} POSTS LOADED`, 'var(--green)');
+    countdown = REFRESH_INTERVAL;
+  } catch(e) {
+    setStatus(`ERROR: ${e.message}`, 'var(--red)');
+  }
+}
+
+function tickCountdown() {
+  countdown--;
+  document.getElementById('refreshCountdown').textContent = countdown;
+  if (countdown <= 0 && autoFetch) {
+    fetchData();
+    countdown = REFRESH_INTERVAL;
+  }
+}
+
+function toggleAuto() {
+  autoFetch = !autoFetch;
+  const btn = document.getElementById('autoBtn');
+  if (autoFetch) {
+    btn.textContent = '⏸ PAUSE AUTO-FETCH';
+    btn.classList.add('active');
+  } else {
+    btn.textContent = '▶ RESUME AUTO-FETCH';
+    btn.classList.remove('active');
+  }
+}
+
+// kick off
+fetchData();
+countdownId = setInterval(tickCountdown, 1000);
+
+// ── Demo data ─────────────────────────────────────────────────────────────────
+function loadDemo() {
+  const now = Date.now();
+  const demo = [
+    { Title: '$GME short squeeze incoming, loading up on calls',      Score: 1842, compound:  0.62, Flair: 'DD',          Created_UTC: new Date(now - 1*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Bullish' },
+    { Title: 'Lost my entire portfolio on 0DTE SPY puts today',        Score:  934, compound: -0.81, Flair: 'Loss',        Created_UTC: new Date(now - 2*3600000).toISOString(), URL: '#', vader_pred:'Bearish', finbert_pred:'Bearish' },
+    { Title: 'NVDA earnings play: here is my analysis',                Score:  612, compound:  0.24, Flair: 'DD',          Created_UTC: new Date(now - 2*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Neutral' },
+    { Title: 'Why AMC will explode next week (DD inside)',              Score:  401, compound:  0.51, Flair: 'DD',          Created_UTC: new Date(now - 3*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Bullish' },
+    { Title: 'Just yolod my rent money into TSLA weeklies',            Score:  389, compound: -0.20, Flair: 'YOLO',        Created_UTC: new Date(now - 3*3600000).toISOString(), URL: '#', vader_pred:'Bearish', finbert_pred:'Neutral' },
+    { Title: 'SPY looking bearish AF, puts printing',                  Score:  271, compound: -0.55, Flair: 'Discussion',  Created_UTC: new Date(now - 4*3600000).toISOString(), URL: '#', vader_pred:'Bearish', finbert_pred:'Bearish' },
+    { Title: 'Fed pivot confirmed — time to buy everything',           Score:  244, compound:  0.70, Flair: 'News',        Created_UTC: new Date(now - 4*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Bullish' },
+    { Title: 'Holding PLTR through earnings, wish me luck',            Score:  198, compound:  0.10, Flair: 'Meme',        Created_UTC: new Date(now - 5*3600000).toISOString(), URL: '#', vader_pred:'Neutral', finbert_pred:'Neutral' },
+    { Title: 'Theta gang wins again, sold calls on everything',        Score:  187, compound:  0.05, Flair: 'Discussion',  Created_UTC: new Date(now - 5*3600000).toISOString(), URL: '#', vader_pred:'Neutral', finbert_pred:'Bullish' },
+    { Title: 'Margin call at 9:30 — this is fine',                    Score:  156, compound: -0.34, Flair: 'Loss',        Created_UTC: new Date(now - 6*3600000).toISOString(), URL: '#', vader_pred:'Bearish', finbert_pred:'Bearish' },
+    { Title: 'MSTR and COIN correlation is insane right now',          Score:  143, compound:  0.00, Flair: 'Discussion',  Created_UTC: new Date(now - 6*3600000).toISOString(), URL: '#', vader_pred:'Neutral', finbert_pred:'Neutral' },
+    { Title: 'Bought the dip on QQQ, feeling good',                   Score:  121, compound:  0.45, Flair: 'Gain',        Created_UTC: new Date(now - 7*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Bullish' },
+    { Title: 'Options expiry tomorrow — pray for me',                  Score:   98, compound: -0.10, Flair: 'Discussion',  Created_UTC: new Date(now - 7*3600000).toISOString(), URL: '#', vader_pred:'Neutral', finbert_pred:'Neutral' },
+    { Title: 'Bear market is over, bull run starting NOW',             Score:   87, compound:  0.68, Flair: 'Discussion',  Created_UTC: new Date(now - 8*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Bullish' },
+    { Title: 'ARKK calls looking juicy at these levels',               Score:   65, compound:  0.30, Flair: 'Discussion',  Created_UTC: new Date(now - 9*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Bullish' },
+    { Title: 'Sold everything. Going to cash. Done.',                  Score:   58, compound: -0.60, Flair: 'Discussion',  Created_UTC: new Date(now - 9*3600000).toISOString(), URL: '#', vader_pred:'Bearish', finbert_pred:'Bearish' },
+    { Title: 'Rate cuts incoming — load up on tech',                   Score:   47, compound:  0.35, Flair: 'News',        Created_UTC: new Date(now -10*3600000).toISOString(), URL: '#', vader_pred:'Bullish', finbert_pred:'Bullish' },
+  ];
+  render(demo);
+}
+</script>
+</body>
+</html>
